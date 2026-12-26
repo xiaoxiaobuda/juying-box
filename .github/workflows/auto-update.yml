@@ -98,12 +98,12 @@ print(code, code-(p[0]*10000+p[1]*100+p[2]))
           find ../cloud -maxdepth 1 -name '聚映盒-*.apk' ! -name "聚映盒-$VER-手机版-arm64.apk" -delete
           cp "$APK" "../cloud/聚映盒-$VER-手机版-arm64.apk"
           python3 - <<'PY' "$VER" "$CODE" "$UPSTREAM"
-import json,sys,urllib.parse
-ver,code,up=sys.argv[1],int(sys.argv[2]),sys.argv[3]
-fn="聚映盒-%s-手机版-arm64.apk"%ver
-url="https://raw.githubusercontent.com/xiaoxiaobuda/juying-box/main/"+urllib.parse.quote(fn)
-json.dump({"versionCode":code,"versionName":ver,"apkUrl":url,"notes":"已合并上游 %s 与聚映盒定制"%up},open("../cloud/update.json","w"),ensure_ascii=False,indent=2)
-PY
+          import json,sys,urllib.parse
+          ver,code,up=sys.argv[1],int(sys.argv[2]),sys.argv[3]
+          fn="聚映盒-%s-手机版-arm64.apk"%ver
+          url="https://raw.githubusercontent.com/xiaoxiaobuda/juying-box/main/"+urllib.parse.quote(fn)
+          json.dump({"versionCode":code,"versionName":ver,"apkUrl":url,"notes":"已合并上游 %s 与聚映盒定制"%up},open("../cloud/update.json","w"),ensure_ascii=False,indent=2)
+          PY
           echo "$UPSTREAM_SHA" > ../cloud/upstream.sha
       - name: Publish
         if: env.SKIP != '1'
