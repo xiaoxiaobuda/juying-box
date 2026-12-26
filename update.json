@@ -1,1 +1,6 @@
-{"versionCode":30408,"versionName":"1.4.6","apkUrl":"https://raw.githubusercontent.com/xiaoxiaobuda/juying-box/main/%E8%81%9A%E6%98%A0%E7%9B%92-1.4.6-%E6%89%8B%E6%9C%BA%E7%89%88-arm64.apk","notes":"已合并上游 https://github.com/XiaochangXu/AVBox 与聚映盒定制"}
+{
+  "versionCode": 30409,
+  "versionName": "1.4.6",
+  "apkUrl": "https://raw.githubusercontent.com/xiaoxiaobuda/juying-box/main/%E8%81%9A%E6%98%A0%E7%9B%92-1.4.6-%E6%89%8B%E6%9C%BA%E7%89%88-arm64.apk",
+  "notes": "已合并上游 https://github.com/XiaochangXu/AVBox 与聚映盒定制"
+}
