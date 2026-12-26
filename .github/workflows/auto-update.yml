@@ -74,15 +74,7 @@ jobs:
           set -e
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/juying.jks"
           OLD=$(python3 -c 'import json,os;print(json.load(open("cloud/update.json"))["versionCode"] if os.path.exists("cloud/update.json") else 0)')
-          read CODE OFFSET < <(python3 -c '
-import sys
-p=[int(x) for x in sys.argv[1].split(".") if x.isdigit()][:3]
-p=(p+[0,0,0])[:3]
-base=20002+p[0]*10000+p[1]*100+p[2]
-old=int(sys.argv[2])
-code=max(base,old+1)
-print(code, code-(p[0]*10000+p[1]*100+p[2]))
-' "$VER" "$OLD")
+          read CODE OFFSET < <(python3 -c 'import sys;p=[int(x) for x in sys.argv[1].split(".") if x.isdigit()][:3];p=(p+[0,0,0])[:3];base=20002+p[0]*10000+p[1]*100+p[2];old=int(sys.argv[2]);code=max(base,old+1);print(code,code-(p[0]*10000+p[1]*100+p[2]))' "$VER" "$OLD")
           echo "CODE=$CODE" >> "$GITHUB_ENV"
           cd src
           sed -i "s/20002 + parts.getOrElse(0)/$OFFSET + parts.getOrElse(0)/" app/build.gradle.kts
