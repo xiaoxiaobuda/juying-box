@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agg_core_loading">Starting the aggregation core…</string>
+    <string name="agg_core_failed">Failed to start the aggregation core</string>
+    <string name="agg_core_retry">Retry</string>
+</resources>
