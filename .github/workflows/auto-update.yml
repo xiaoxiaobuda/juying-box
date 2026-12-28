@@ -2,6 +2,9 @@ name: Sync Upstream & Build APK
 on:
   schedule:
     - cron: '10 2 * * *'
+  push:
+    paths:
+      - '.github/workflows/auto-update.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,14 +25,17 @@ jobs:
           repository: xiaoxiaobuda/juying-box
           ref: custom
           path: custom
-      - name: Fetch upstream
+      - name: Fetch upstream release tag
         run: |
-          git clone --depth 1 --tags "$UPSTREAM" src
-          cd src
-          VER="$(git tag --sort=-v:refname | head -1 | sed 's/^v//')"
-          [ -n "$VER" ] || VER="$(sed -n 's/^avboxVersion=//p' gradle.properties)"
-          echo "VER=$VER" >> "$GITHUB_ENV"
-          echo "UPSTREAM_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          TAG="$(git -C cloud ls-remote --tags --refs "$UPSTREAM" \
+            | sed 's|.*refs/tags/||' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V | tail -1)"
+          [ -n "$TAG" ] || { echo "No upstream release tag found" >&2; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VER=${TAG#v}" >> "$GITHUB_ENV"
+          git clone --depth 1 --branch "$TAG" "$UPSTREAM" src
+          echo "UPSTREAM_SHA=$(git -C src rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Apply custom overlay
         run: |
           cd custom
@@ -57,7 +63,7 @@ jobs:
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          sed -i 's/ndk = "28.2.13676358"/ndk = "29.0.14206865"/' src/gradle/libs.versions.toml
+          sed -i -E 's/^ndk = "[^"]+"/ndk = "29.0.14206865"/' src/gradle/libs.versions.toml
       - name: Build signed APK
         if: env.SKIP != '1'
         env:
@@ -81,7 +87,10 @@ jobs:
             -PRELEASE_KEY_ALIAS="$KEY_ALIAS" \
             -PRELEASE_KEY_PASSWORD="$KEY_PASS"
           APK="app/build/outputs/apk/release/JuyingBox_release.apk"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$APK" | grep -E "versionCode|versionName"
+          [ -f "$APK" ] || APK="app/build/outputs/apk/release/AVBox_release.apk"
+          [ -f "$APK" ] || { echo "Release APK not found" >&2; exit 1; }
+          AAPT2="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          "$AAPT2" dump badging "$APK" | grep -E "versionCode|versionName"
           find ../cloud -maxdepth 1 -name '聚映盒-*.apk' ! -name "聚映盒-$VER-手机版-arm64.apk" -delete
           cp "$APK" "../cloud/聚映盒-$VER-手机版-arm64.apk"
           python3 - <<'PY' "$VER" "$CODE" "$UPSTREAM"
