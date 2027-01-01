@@ -2,9 +2,6 @@ name: Sync Upstream & Build APK
 on:
   schedule:
     - cron: '10 2 * * *'
-  push:
-    paths:
-      - '.github/workflows/auto-update.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -25,7 +22,7 @@ jobs:
           repository: xiaoxiaobuda/juying-box
           ref: custom
           path: custom
-      - name: Fetch upstream release tag
+      - name: Check upstream release
         run: |
           TAG="$(git -C cloud ls-remote --tags --refs "$UPSTREAM" \
             | sed 's|.*refs/tags/||' \
@@ -34,9 +31,17 @@ jobs:
           [ -n "$TAG" ] || { echo "No upstream release tag found" >&2; exit 1; }
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VER=${TAG#v}" >> "$GITHUB_ENV"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f cloud/upstream.tag ] && [ "$(cat cloud/upstream.tag)" = "$TAG" ]; then
+            echo "SKIP=1" >> "$GITHUB_ENV"
+            echo "Upstream unchanged ($TAG), skip build."
+          fi
+      - name: Clone upstream release tag
+        if: env.SKIP != '1'
+        run: |
           git clone --depth 1 --branch "$TAG" "$UPSTREAM" src
           echo "UPSTREAM_SHA=$(git -C src rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Apply custom overlay
+        if: env.SKIP != '1'
         run: |
           cd custom
           find . -path ./.git -prune -o -type f -print | while IFS= read -r f; do
@@ -44,11 +49,6 @@ jobs:
             mkdir -p "../src/$(dirname "$rel")"
             cp "$f" "../src/$rel"
           done
-      - name: Check upstream change
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ -f cloud/upstream.sha ] && [ "$(cat cloud/upstream.sha)" = "$UPSTREAM_SHA" ]; then
-            echo "SKIP=1" >> "$GITHUB_ENV"
-          fi
       - uses: actions/setup-java@v4
         if: env.SKIP != '1'
         with:
@@ -93,14 +93,14 @@ jobs:
           "$AAPT2" dump badging "$APK" | grep -E "versionCode|versionName"
           find ../cloud -maxdepth 1 -name '聚映盒-*.apk' ! -name "聚映盒-$VER-手机版-arm64.apk" -delete
           cp "$APK" "../cloud/聚映盒-$VER-手机版-arm64.apk"
-          python3 - <<'PY' "$VER" "$CODE" "$UPSTREAM"
+          python3 - <<'PY' "$VER" "$CODE" "$TAG"
           import json,sys,urllib.parse
-          ver,code,up=sys.argv[1],int(sys.argv[2]),sys.argv[3]
+          ver,code,tag=sys.argv[1],int(sys.argv[2]),sys.argv[3]
           fn="聚映盒-%s-手机版-arm64.apk"%ver
           url="https://raw.githubusercontent.com/xiaoxiaobuda/juying-box/main/"+urllib.parse.quote(fn)
-          json.dump({"versionCode":code,"versionName":ver,"apkUrl":url,"notes":"已合并上游 %s 与聚映盒定制"%up},open("../cloud/update.json","w"),ensure_ascii=False,indent=2)
+          json.dump({"versionCode":code,"versionName":ver,"apkUrl":url,"notes":"已合并上游 %s 与聚映盒定制"%tag},open("../cloud/update.json","w"),ensure_ascii=False,indent=2)
           PY
-          echo "$UPSTREAM_SHA" > ../cloud/upstream.sha
+          echo "$TAG" > ../cloud/upstream.tag
       - name: Publish
         if: env.SKIP != '1'
         run: |
